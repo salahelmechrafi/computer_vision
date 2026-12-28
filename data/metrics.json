@@ -1,0 +1,95 @@
+{
+  "n_train": 501,
+  "n_test": 125,
+  "line_classification": {
+    "address": {
+      "precision": 0.9311,
+      "recall": 0.9842,
+      "f1-score": 0.9569,
+      "support": 316.0
+    },
+    "company": {
+      "precision": 0.7795,
+      "recall": 0.9612,
+      "f1-score": 0.8609,
+      "support": 103.0
+    },
+    "date": {
+      "precision": 0.9449,
+      "recall": 1.0,
+      "f1-score": 0.9717,
+      "support": 120.0
+    },
+    "other": {
+      "precision": 0.9925,
+      "recall": 0.9258,
+      "f1-score": 0.958,
+      "support": 3155.0
+    },
+    "total": {
+      "precision": 0.4313,
+      "recall": 0.9,
+      "f1-score": 0.5832,
+      "support": 150.0
+    },
+    "accuracy": 0.9329,
+    "macro avg": {
+      "precision": 0.8159,
+      "recall": 0.9542,
+      "f1-score": 0.8661,
+      "support": 3844.0
+    },
+    "weighted avg": {
+      "precision": 0.9584,
+      "recall": 0.9329,
+      "f1-score": 0.9411,
+      "support": 3844.0
+    }
+  },
+  "regex": {
+    "company": {
+      "exact_match": 0.352,
+      "similarity": 0.8002
+    },
+    "address": {
+      "exact_match": 0.168,
+      "similarity": 0.7533
+    },
+    "date": {
+      "exact_match": 0.808,
+      "similarity": 0.8546
+    },
+    "total": {
+      "exact_match": 0.656,
+      "similarity": 0.8483
+    },
+    "mean_exact_match": 0.496,
+    "all_fields_correct": 0.104
+  },
+  "ml": {
+    "company": {
+      "exact_match": 0.416,
+      "similarity": 0.851
+    },
+    "address": {
+      "exact_match": 0.272,
+      "similarity": 0.9036
+    },
+    "date": {
+      "exact_match": 0.808,
+      "similarity": 0.8453
+    },
+    "total": {
+      "exact_match": 0.728,
+      "similarity": 0.8618
+    },
+    "mean_exact_match": 0.556,
+    "all_fields_correct": 0.128
+  },
+  "ocr_ceiling": {
+    "company": 0.528,
+    "address": 0.344,
+    "date": 0.816,
+    "total": 0.88
+  }
+}

@@ -1,0 +1,107 @@
+% =====================================================================
+%  Couverture et 4e de couverture
+% =====================================================================
+\newcommand{\infoRapport}{%
+  \def\rapAuteur{SalahEddine \textsc{Elmechrafi}}
+  \def\rapDate{Décembre 2026}
+}
+
+% motif décoratif (cercles et étoile), en filigrane comme le modèle
+\newcommand{\filigrane}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \begin{scope}[shift={($(current page.north west)+(6.4cm,-6.2cm)$)}]
+      \fill[black!5] (0,0) circle (7.2cm);
+      \draw[white,line width=1.4pt] (0,0) circle (5.6cm);
+      \draw[white,line width=1.4pt] (1.2,0.4) circle (3.9cm);
+      \foreach \a in {90,162,234,306,378}
+        \fill[white,opacity=0.55] (0,0) -- (\a:7.2cm) -- (\a+36:2.6cm) -- cycle;
+      \draw[white,line width=1pt] (-7.2,-1.2) -- (7.2,2.8);
+      \draw[white,line width=1pt] (-3,6.6) -- (4.6,-5.6);
+    \end{scope}
+  \end{tikzpicture}}
+
+\newcommand{\couverture}{%
+\newgeometry{left=2.1cm,right=1.8cm,top=1.6cm,bottom=1.4cm}
+\begin{titlepage}
+  \AddToShipoutPictureBG*{\filigrane}
+  \sffamily
+  % --- logo texte EMSI
+  {\color{emsinavy}\fontsize{54}{54}\selectfont\bfseries EMSI}\hspace{6pt}%
+  \raisebox{8pt}{\begin{minipage}[b]{6cm}\color{emsinavy}\scriptsize\bfseries
+     ÉCOLE MAROCAINE DES\\SCIENCES DE L'INGÉNIEUR\end{minipage}}\\[-2pt]
+  {\color{emsigold}\rule{5.6cm}{2pt}}
+
+  \vspace{1.9cm}
+  \colorbox{emsinavy}{\parbox{10.2cm}{\centering\color{white}\fontsize{19}{24}\selectfont\bfseries
+      \strut RAPPORT DE PROJET}}\\[4pt]
+  {\color{emsinavy}\fontsize{15.5}{20}\selectfont MODULE VISION PAR ORDINATEUR}\\[-4pt]
+  {\color{emsinavy}\rule{10.3cm}{0.6pt}}\\[6pt]
+  {\color{emsiblue}\large Préparé à l'École Marocaine des Sciences de l'Ingénieur\\[2pt]
+   Casablanca — site Moulay Youssef}
+
+  \vspace{1.7cm}
+  \begin{center}
+    {\fontsize{19}{25}\selectfont\bfseries Extraction automatique d'informations\\
+     à partir d'images et de PDF par OCR}\\[8pt]
+    {\large\color{inkmuted} Tickets de caisse et factures — jeu de données SROIE}
+  \end{center}
+
+  \vspace{1.3cm}
+  \noindent
+  \begin{minipage}[t]{0.43\textwidth}\vspace{0pt}
+    {\color{emsiblue}Réalisé par}\\[2pt]
+    {\Large\bfseries SalahEddine Elmechrafi}\\[1pt]
+    {\Large\bfseries Adam Ghzaouni}\\[3pt]
+    Décembre 2026\\[18pt]
+    {\color{emsiblue}Filière}\\[2pt]
+    {\large\bfseries Ingénierie Informatique et Réseaux}\\[18pt]
+    {\color{emsiblue}Classe}\\[2pt]
+    {\large\bfseries 5IIR — Groupe G1}\\[18pt]
+    {\color{emsiblue}Sujet}\\[2pt]
+    Sujet 4 : OCR-Based Information\\Extraction from Images and PDFs
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.53\textwidth}\vspace{0pt}
+    \begin{tcolorbox}[colback=greybox,colframe=greybox,arc=0pt,boxrule=0pt,left=10pt,right=10pt,top=8pt,bottom=10pt]
+      \sffamily
+      {\color{emsiblue}\large Encadrement :}\\[10pt]
+      \begin{tabularx}{\linewidth}{@{}Xr@{}}
+        Pr. Houda \textsc{Orchi} & \textit{\small Encadrante}\\
+        {\footnotesize EMSI Casablanca} & \\[8pt]
+      \end{tabularx}
+      {\color{emsiblue}\large Livrables :}\\[8pt]
+      \small
+      \begin{tabularx}{\linewidth}{@{}Xr@{}}
+        Pipeline OCR (Python) & \textit{code}\\[3pt]
+        Notebook d'expérimentation & \textit{.ipynb}\\[3pt]
+        API FastAPI + interface web & \textit{démo}\\[3pt]
+        Rapport & \textit{ce document}\\
+      \end{tabularx}
+    \end{tcolorbox}
+  \end{minipage}
+
+  \vfill
+  \begin{center}
+    {\color{emsinavy}\large\bfseries EMSI}\hspace{8pt}{\color{emsigold}\textbar}\hspace{8pt}%
+    {\color{emsinavy}Année universitaire 2026 – 2027}
+  \end{center}
+\end{titlepage}
+\restoregeometry}
+
+% ---------------------------------------------------------------------
+\newcommand{\quatrieme}[4]{% résumé, mots clés, abstract, keywords
+\clearpage\thispagestyle{empty}
+\AddToShipoutPictureBG*{\filigrane}
+\AddToShipoutPictureBG*{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[emsinavy] ($(current page.south east)+(-2.0cm,0)$) circle (2.6cm);
+    \draw[emsigold,line width=1.2pt] ($(current page.south east)+(-6.6cm,0.06cm)$) -- ++(4.2cm,0);
+  \end{tikzpicture}}
+\newgeometry{left=2.1cm,right=2.1cm,top=2cm,bottom=2cm}
+\sffamily\small
+\vspace*{4.6cm}
+\newcommand{\bloc}[2]{{\color{emsinavy}\large ##1}\\[-6pt]{\color{emsinavy}\rule{\linewidth}{0.8pt}}\\[2pt]##2\par\vspace{14pt}}
+\bloc{RÉSUMÉ}{#1}
+\bloc{MOTS CLÉS}{#2}
+\bloc{ABSTRACT}{\begin{otherlanguage}{english}\sffamily\small #3\end{otherlanguage}}
+\bloc{KEYWORDS}{\begin{otherlanguage}{english}\sffamily\small #4\end{otherlanguage}}
+\restoregeometry}

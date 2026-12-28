@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCR Receipts — Extraction d'informations</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="logo">OCR</div>
+    <div>
+      <h1>Extraction d'informations de tickets &amp; factures</h1>
+      <p>Prétraitement · Tesseract OCR · Regex / Classifieur · JSON</p>
+    </div>
+  </div>
+  <nav class="tabs-main">
+    <button class="tab-main active" data-view="extract">Extraction</button>
+    <button class="tab-main" data-view="metrics">Évaluation</button>
+  </nav>
+  <span id="status" class="chip">Connexion…</span>
+</header>
+
+<main>
+<!-- ======================= VUE EXTRACTION ======================= -->
+<section id="view-extract" class="view active">
+  <div class="grid">
+    <!-- Colonne gauche : entrée -->
+    <aside class="panel input-panel">
+      <h2>1 · Document</h2>
+      <label id="drop" class="drop">
+        <input id="file" type="file" accept=".png,.jpg,.jpeg,.tif,.tiff,.bmp,.webp,.pdf" hidden>
+        <div class="drop-icon">⤒</div>
+        <strong>Glissez une image ou un PDF</strong>
+        <span>ou cliquez pour choisir un fichier</span>
+        <small>PNG, JPG, TIFF, PDF — 20 Mo max</small>
+      </label>
+
+      <h3>Méthode d'extraction</h3>
+      <div class="segmented" id="method">
+        <button data-m="ml" class="active">Classifieur (ML)</button>
+        <button data-m="regex">Regex</button>
+      </div>
+      <p class="hint" id="method-hint">Régression logistique sur les lignes OCR (TF-IDF + mise en page).</p>
+
+      <h3>Exemples SROIE <small>(jeu de test)</small></h3>
+      <div id="samples" class="samples"></div>
+    </aside>
+
+    <!-- Colonne droite : résultats -->
+    <div class="results">
+      <ol class="stepper" id="stepper">
+        <li data-s="pre"><span>1</span>Prétraitement<em></em></li>
+        <li data-s="ocr"><span>2</span>OCR Tesseract<em></em></li>
+        <li data-s="ext"><span>3</span>Extraction<em></em></li>
+        <li data-s="json"><span>4</span>Structuration<em></em></li>
+      </ol>
+
+      <div id="empty" class="panel empty">
+        <p>Déposez un document ou choisissez un exemple pour lancer le pipeline.</p>
+      </div>
+
+      <div id="loading" class="panel loading hidden">
+        <div class="spinner"></div><p>Traitement en cours…</p>
+      </div>
+
+      <div id="error" class="panel error hidden"></div>
+
+      <div id="out" class="hidden">
+        <div class="two">
+          <!-- Images -->
+          <div class="panel">
+            <div class="panel-head">
+              <h2>2 · Images</h2>
+              <span class="chip soft" id="angle"></span>
+            </div>
+            <div class="img-tabs" id="img-tabs"></div>
+            <div class="img-box"><img id="img-view" alt="étape"></div>
+            <div class="legend" id="legend">
+              <span><i style="background:#dc2828"></i>company</span>
+              <span><i style="background:#0078c8"></i>address</span>
+              <span><i style="background:#00a000"></i>date</span>
+              <span><i style="background:#ff7800"></i>total</span>
+            </div>
+          </div>
+
+          <!-- Champs -->
+          <div class="panel">
+            <div class="panel-head">
+              <h2>3 · Champs extraits</h2>
+              <span class="chip soft" id="score"></span>
+            </div>
+            <div id="fields" class="fields"></div>
+
+            <h3>Comparaison des méthodes</h3>
+            <table class="cmp" id="cmp"></table>
+
+            <div class="actions">
+              <button class="btn" id="dl-json">Exporter JSON</button>
+              <button class="btn" id="dl-csv">Exporter CSV</button>
+              <button class="btn ghost" id="copy">Copier</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="two">
+          <div class="panel">
+            <div class="panel-head"><h2>Texte OCR brut</h2><span class="chip soft" id="nlines"></span></div>
+            <div id="ocr-text" class="ocr-text"></div>
+          </div>
+          <div class="panel">
+            <div class="panel-head"><h2>4 · Sortie JSON</h2><span class="chip soft" id="ttotal"></span></div>
+            <pre id="json" class="json"></pre>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= VUE ÉVALUATION ======================= -->
+<section id="view-metrics" class="view">
+  <div class="panel">
+    <div class="panel-head">
+      <h2>Évaluation sur le jeu de test SROIE</h2>
+      <span class="chip soft" id="m-split"></span>
+    </div>
+    <p class="hint">Exact match par champ (date et total comparés en valeur). Le « plafond OCR » est la proportion
+      de tickets où la bonne valeur apparaît dans le texte produit par Tesseract : aucune méthode d'extraction ne peut
+      faire mieux sans améliorer l'OCR.</p>
+    <div id="m-chart" class="bars"></div>
+    <div class="m-legend">
+      <span><i class="c-regex"></i>Regex</span>
+      <span><i class="c-ml"></i>Classifieur</span>
+      <span><i class="c-ceil"></i>Plafond OCR</span>
+    </div>
+  </div>
+  <div class="two">
+    <div class="panel"><h2>Résumé</h2><table class="cmp" id="m-table"></table></div>
+    <div class="panel"><h2>Classification des lignes (F1)</h2><table class="cmp" id="m-lines"></table></div>
+  </div>
+</section>
+</main>
+
+<footer>EMSI · 5IIR · Vision par ordinateur — Sujet 4 : OCR-Based Information Extraction ·
+  <a href="/docs" target="_blank">API (Swagger)</a></footer>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

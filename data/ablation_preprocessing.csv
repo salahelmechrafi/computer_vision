@@ -1,0 +1,6 @@
+configuration,precision,rappel,f1,sec_par_image
+A. Brut (niveaux de gris),0.6745,0.7308,0.7015,0.772
+B. + redressement,0.6719,0.7306,0.7,0.804
+C. + redressement + binarisation,0.6138,0.6608,0.6364,0.782
+D. + agrandissement x2 + redressement,0.6654,0.7349,0.6984,0.946
+"E. redressement, psm 4",0.6988,0.7006,0.6997,0.913

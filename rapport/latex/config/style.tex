@@ -1,0 +1,128 @@
+% =====================================================================
+%  Mise en forme — inspirée du modèle de manuscrit (PSL), aux couleurs EMSI
+% =====================================================================
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setdefaultlanguage{french}
+\setotherlanguage{english}
+\setmainfont{Latin Modern Roman}[SmallCapsFont={Latin Modern Roman Caps}]
+\setsansfont{TeX Gyre Heros}
+\setmonofont{Latin Modern Mono}[Scale=0.95]
+
+\usepackage[a4paper,top=2.6cm,bottom=2.6cm,left=2.5cm,right=2.5cm,headheight=15pt]{geometry}
+\usepackage{xcolor}
+\definecolor{emsinavy}{HTML}{14284B}
+\definecolor{emsiblue}{HTML}{1F5FAE}
+\definecolor{emsilight}{HTML}{7F95C9}
+\definecolor{emsigold}{HTML}{C99A1E}
+\definecolor{emsigoldsoft}{HTML}{FBF5E4}
+\definecolor{greybox}{HTML}{F5F6F8}
+\definecolor{inkmuted}{HTML}{5B6573}
+
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,multirow,colortbl,array}
+\usepackage[font=small,labelsep=endash,labelfont={sc}]{caption}
+\usepackage{subcaption}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,calc,fit,backgrounds}
+\usepackage[most]{tcolorbox}
+\usepackage{eso-pic}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{etoolbox}
+\usepackage[nottoc]{tocbibind}
+\usepackage[french]{minitoc}
+\usepackage[hidelinks]{hyperref}
+\hypersetup{colorlinks=true,linkcolor=emsiblue,urlcolor=emsiblue,citecolor=emsiblue}
+\usepackage{url}
+
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{3pt}
+\linespread{1.08}
+
+% ----- numérotation : sections « 1 », sous-sections « 1.1 » (comme le modèle)
+\renewcommand{\thesection}{\arabic{section}}
+\renewcommand{\thesubsection}{\thesection.\arabic{subsection}}
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+
+% ----- titres de chapitre : « Chapitre » en sans + grand numéro coloré
+\titleformat{\chapter}[display]
+  {\normalfont}
+  {\vspace*{2.2cm}\fontsize{22}{26}\sffamily\selectfont \chaptertitlename\hspace{0.45em}%
+   {\fontsize{64}{64}\selectfont\color{emsilight}\thechapter}}
+  {18pt}
+  {\fontsize{24}{30}\selectfont\rmfamily}
+  [\vspace{6pt}{\color{emsigold}\rule{3.2cm}{1.2pt}}]
+\titleformat{name=\chapter,numberless}[display]
+  {\normalfont}{}{0pt}
+  {\vspace*{1.2cm}\fontsize{24}{30}\selectfont\rmfamily}
+  [\vspace{6pt}{\color{emsigold}\rule{3.2cm}{1.2pt}}]
+\titlespacing*{\chapter}{0pt}{0pt}{28pt}
+\titleformat{\section}{\Large\bfseries}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{1em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries\itshape}{\thesubsubsection}{1em}{}
+\titleformat{\paragraph}[runin]{\normalsize\bfseries}{}{0pt}{}[\quad]
+
+% ----- en-têtes
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\chaptermark}[1]{\markboth{\ifnum\value{chapter}>0 Chapitre \thechapter.\ \fi #1}{}}
+\fancyhead[L]{\small\leftmark}
+\fancyhead[R]{\small\color{inkmuted}Extraction d'informations par OCR}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.5pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+
+% ----- mini-sommaire de chapitre (minitoc), comme le modèle
+\setcounter{minitocdepth}{2}
+\mtcsettitle{minitoc}{Sommaire}
+\mtcsetrules{minitoc}{on}
+\renewcommand{\mtctitle}{Sommaire}
+\mtcsetfont{minitoc}{section}{\small\rmfamily\color{emsiblue}}
+\mtcsetfont{minitoc}{subsection}{\small\rmfamily\color{emsiblue}}
+\setlength{\mtcindent}{0pt}
+\renewcommand{\mtcSfont}{\small\rmfamily\color{emsiblue}}
+\renewcommand{\mtcSSfont}{\small\rmfamily\color{emsiblue}}
+
+% ----- encadré « Objectifs » en tête de chapitre
+\newtcolorbox{objectifs}{enhanced,breakable,
+  colback=white,colframe=emsilight,boxrule=0.6pt,arc=0pt,
+  left=10pt,right=10pt,top=8pt,bottom=8pt,
+  left skip=1.3cm,
+  attach boxed title to top left={xshift=-1.3cm,yshift=-0.5\baselineskip},
+  boxed title style={colback=white,colframe=white,boxrule=0pt,left=0pt,right=4pt},
+  coltitle=emsilight,fonttitle=\small,title={Objectifs}}
+
+\newcommand{\chapitre}[3]{% #1 titre, #2 titre court, #3 objectifs
+  \chapter[#2]{#1}
+  \begin{objectifs}#3\end{objectifs}
+  \vspace{1.2cm}
+  \minitoc
+  \clearpage}
+
+% ----- encadrés narratifs
+\newtcolorbox{aretenir}[1][À retenir]{enhanced,breakable,
+  colback=emsigoldsoft,colframe=emsigold,boxrule=0pt,leftrule=3pt,arc=0pt,
+  left=10pt,right=10pt,top=6pt,bottom=6pt,
+  fonttitle=\sffamily\bfseries\small,coltitle=emsigold!70!black,
+  title={#1},attach title to upper={\par\smallskip}}
+\newtcolorbox{definition}[1]{enhanced,breakable,
+  colback=greybox,colframe=emsiblue,boxrule=0pt,leftrule=3pt,arc=0pt,
+  left=10pt,right=10pt,top=6pt,bottom=6pt,
+  fonttitle=\sffamily\bfseries\small,coltitle=emsiblue,
+  title={#1},attach title to upper={\par\smallskip}}
+
+% ----- acronymes (liste simple, comme le modèle)
+\newcommand{\acro}[2]{\noindent\makebox[2.6cm][l]{\textbf{#1}}#2\par\smallskip}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\pct}[1]{#1\,\%}
+
+% évite que des mots dépassent dans la marge
+\emergencystretch=3em

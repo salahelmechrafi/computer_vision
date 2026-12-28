@@ -1,0 +1,27 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "API FastAPI (uvicorn)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["api.main:app", "--reload", "--port", "8000"],
+      "jinja": true,
+      "justMyCode": true
+    },
+    {
+      "name": "Extraire un fichier (CLI)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "ocr_pipeline.pipeline",
+      "args": ["data/samples/exemple_ticket.pdf", "--method", "ml"]
+    },
+    {
+      "name": "Entraîner + évaluer",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/scripts/train_eval.py"
+    }
+  ]
+}

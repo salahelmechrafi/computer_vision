@@ -1,0 +1,213 @@
+{
+  "test_complet": {
+    "n": 125,
+    "regex": {
+      "company": {
+        "exact_match": 0.352,
+        "similarity": 0.8002
+      },
+      "address": {
+        "exact_match": 0.168,
+        "similarity": 0.7533
+      },
+      "date": {
+        "exact_match": 0.808,
+        "similarity": 0.8546
+      },
+      "total": {
+        "exact_match": 0.656,
+        "similarity": 0.8483
+      },
+      "mean_exact_match": 0.496,
+      "all_fields_correct": 0.104
+    },
+    "ml": {
+      "company": {
+        "exact_match": 0.416,
+        "similarity": 0.851
+      },
+      "address": {
+        "exact_match": 0.272,
+        "similarity": 0.9036
+      },
+      "date": {
+        "exact_match": 0.808,
+        "similarity": 0.8453
+      },
+      "total": {
+        "exact_match": 0.728,
+        "similarity": 0.8618
+      },
+      "mean_exact_match": 0.556,
+      "all_fields_correct": 0.128
+    }
+  },
+  "test_sans_doublons": {
+    "n": 122,
+    "regex": {
+      "company": {
+        "exact_match": 0.3525,
+        "similarity": 0.804
+      },
+      "address": {
+        "exact_match": 0.1639,
+        "similarity": 0.7568
+      },
+      "date": {
+        "exact_match": 0.8115,
+        "similarity": 0.8593
+      },
+      "total": {
+        "exact_match": 0.6475,
+        "similarity": 0.8446
+      },
+      "mean_exact_match": 0.4939,
+      "all_fields_correct": 0.1066
+    },
+    "ml": {
+      "company": {
+        "exact_match": 0.4098,
+        "similarity": 0.848
+      },
+      "address": {
+        "exact_match": 0.2705,
+        "similarity": 0.9016
+      },
+      "date": {
+        "exact_match": 0.8115,
+        "similarity": 0.8497
+      },
+      "total": {
+        "exact_match": 0.7213,
+        "similarity": 0.8584
+      },
+      "mean_exact_match": 0.5533,
+      "all_fields_correct": 0.1311
+    },
+    "retires": [
+      "018",
+      "074",
+      "625"
+    ]
+  },
+  "validation_croisee_501": {
+    "regex": {
+      "company": 0.427146,
+      "address": 0.191617,
+      "date": 0.806387,
+      "total": 0.724551,
+      "mean": 0.537425,
+      "plis": [
+        0.509901,
+        0.555,
+        0.5675,
+        0.5325,
+        0.5225
+      ],
+      "ecart_type_plis": 0.023548
+    },
+    "ml": {
+      "company": 0.447106,
+      "address": 0.277445,
+      "date": 0.818363,
+      "total": 0.730539,
+      "mean": 0.568363,
+      "plis": [
+        0.55198,
+        0.5875,
+        0.59,
+        0.5475,
+        0.565
+      ],
+      "ecart_type_plis": 0.019681
+    }
+  },
+  "repetitions": {
+    "tirages": [
+      {
+        "tirage": 0,
+        "regex": 0.537425,
+        "ml": 0.568363,
+        "plis_gagnes_par_ml": 5
+      },
+      {
+        "tirage": 1,
+        "regex": 0.537425,
+        "ml": 0.565868,
+        "plis_gagnes_par_ml": 5
+      },
+      {
+        "tirage": 2,
+        "regex": 0.537425,
+        "ml": 0.565868,
+        "plis_gagnes_par_ml": 5
+      },
+      {
+        "tirage": 3,
+        "regex": 0.537425,
+        "ml": 0.566367,
+        "plis_gagnes_par_ml": 5
+      },
+      {
+        "tirage": 4,
+        "regex": 0.537425,
+        "ml": 0.567864,
+        "plis_gagnes_par_ml": 5
+      },
+      {
+        "tirage": 5,
+        "regex": 0.537425,
+        "ml": 0.566367,
+        "plis_gagnes_par_ml": 5
+      },
+      {
+        "tirage": 6,
+        "regex": 0.537425,
+        "ml": 0.566866,
+        "plis_gagnes_par_ml": 5
+      },
+      {
+        "tirage": 7,
+        "regex": 0.537425,
+        "ml": 0.568862,
+        "plis_gagnes_par_ml": 5
+      }
+    ],
+    "avance_moyenne": 0.029628,
+    "avance_min": 0.028443,
+    "avance_max": 0.031437,
+    "plis_gagnes_par_ml": "40/40"
+  },
+  "comparaison_modeles": {
+    "Régression logistique": {
+      "company": 0.447106,
+      "address": 0.277445,
+      "date": 0.818363,
+      "total": 0.730539,
+      "mean": 0.568363,
+      "plis": [
+        0.55198,
+        0.5875,
+        0.59,
+        0.5475,
+        0.565
+      ],
+      "ecart_type_plis": 0.019681
+    },
+    "SVM linéaire calibré": {
+      "company": 0.449102,
+      "address": 0.281437,
+      "date": 0.814371,
+      "total": 0.732535,
+      "mean": 0.569361,
+      "plis": [
+        0.561881,
+        0.5925,
+        0.5875,
+        0.5475,
+        0.5575
+      ],
+      "ecart_type_plis": 0.019615
+    }
+  }
+}

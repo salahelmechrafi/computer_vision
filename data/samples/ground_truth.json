@@ -1,0 +1,56 @@
+{
+  "005": {
+    "company": "ABC HO TRADING",
+    "date": "09/01/2019",
+    "address": "NO.2&4, JALAN HARMONI 3/2, TAMAN DESA HARMONI. 81100 JOHOR BAHRU JOHOR",
+    "total": "31.00"
+  },
+  "008": {
+    "company": "PERNIAGAAN ZHENG HUI",
+    "date": "12/02/2018",
+    "address": "NO.59 JALAN PERMAS 9/5 BANDAR BARU PERMAS JAYA 81760 JOHOR BAHRU",
+    "total": "112.45"
+  },
+  "012": {
+    "company": "HOME MASTER HARDWARE & ELECTRICAL",
+    "date": "22/12/2017",
+    "address": "NO.113G & 115G, JALAN SETIA GEMBILANG U13/BG BANDAR SETIA ALAM, 40170 BANDAR SETIA ALAM, SELANGOR.",
+    "total": "15.90"
+  },
+  "014": {
+    "company": "ASIA MART",
+    "date": "22/12/2017",
+    "address": "NO.23 BATU 10, TAMAN SENTOSA, JALAN KAPAR, 42200 KLANG, SELANGOR.",
+    "total": "32.70"
+  },
+  "015": {
+    "company": "HOME MASTER HARDWARE & ELECTRICAL",
+    "date": "22/12/2017",
+    "address": "NO.113G & 115G, JALAN SETIA GEMBILANG U13/BG BANDAR SETIA ALAM, 40170 BANDAR SETIA ALAM, SELANGOR.",
+    "total": "15.90"
+  },
+  "018": {
+    "company": "LIGHTROOM GALLERY SDN BHD",
+    "date": "20/12/2017",
+    "address": "NO: 28,JALAN ASTANA 1C, BANDAR BUKIT RAJA, 41050 KLANG SELANGOR D.E, MALAYSIA",
+    "total": "73.00"
+  },
+  "021": {
+    "company": "TEO HENG STATIONERY & BOOKS",
+    "date": "18/01/2018",
+    "address": "NO. 53, JALAN BESAR, 45600 BATANG BERJUNTAI SELANGOR DARUL EHSAN",
+    "total": "4.90"
+  },
+  "022": {
+    "company": "FUYI MINI MARKET",
+    "date": "25/01/2018",
+    "address": "NO 43-45-47G, TAMAN SEJATI, IJOK, 45600 BESTARI JAYA, KUALA SELANGOR.",
+    "total": "9.00"
+  },
+  "exemple_ticket": {
+    "company": "BOOK TA .K (TAMAN DAYA) SDN BHD",
+    "date": "25/12/2018",
+    "address": "NO.53 55,57 & 59, JALAN SAGU 18, TAMAN DAYA, 81100 JOHOR BAHRU, JOHOR.",
+    "total": "9.00"
+  }
+}

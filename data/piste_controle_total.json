@@ -1,0 +1,16 @@
+{
+  "n": 501,
+  "recu_et_rendu_lus": 247,
+  "regex": {
+    "avant": 0.724551,
+    "apres": 0.732535,
+    "corriges": 29,
+    "abimes": 25
+  },
+  "classifieur": {
+    "avant": 0.730539,
+    "apres": 0.756487,
+    "corriges": 35,
+    "abimes": 22
+  }
+}

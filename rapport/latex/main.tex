@@ -1,0 +1,815 @@
+% !TEX program = xelatex
+\documentclass[11pt,a4paper,oneside]{report}
+\input{config/style}
+\input{config/couverture}
+
+\newcommand{\resumeFR}{%
+Ce projet automatise la lecture des tickets de caisse et des factures : à partir d'une image ou d'un PDF,
+le système restitue sous forme structurée (JSON ou CSV) la raison sociale, l'adresse, la date, le montant
+total et le numéro de facture. La chaîne de traitement comporte quatre phases : un prétraitement (conversion
+des PDF à 150~DPI, niveaux de gris, correction de l'inclinaison par profil de projection), une extraction du
+texte par Tesseract~OCR sur CPU, une modélisation qui oppose des règles en expressions régulières à un
+classifieur de lignes (TF-IDF de n-grammes de caractères et caractéristiques de mise en page, régression
+logistique), puis une reconnaissance qui localise et normalise chaque champ.
+
+Évalué sur 125 tickets de test du jeu SROIE, le classifieur atteint \pct{55,6} d'exact match moyen contre
+\pct{49,6} pour les règles, avec \pct{72,8} sur le total et \pct{80,8} sur la date. Une validation croisée sur les
+501 autres tickets confirme cette avance, mais la ramène à 3~points. Une mesure de « plafond OCR » montre que la qualité de lecture de Tesseract, et non l'extraction, limite désormais les performances.
+Le pipeline est servi par une API FastAPI et une interface web de démonstration.}
+\newcommand{\motsclesFR}{OCR, Tesseract, extraction d'information, tickets de caisse, SROIE, expressions régulières,
+classification de texte, prétraitement d'image, FastAPI}
+\newcommand{\abstractEN}{%
+This project automates the reading of receipts and invoices: from an image or a PDF, the system returns the
+company name, address, date, total amount and invoice number as structured JSON or CSV. The pipeline has four
+stages: preprocessing (PDF rendering at 150~DPI, grayscale conversion, projection-profile deskewing), text
+extraction with CPU-based Tesseract OCR, modelling that compares hand-written regular expressions with a line
+classifier (character n-gram TF-IDF plus layout features, logistic regression), and recognition, which locates
+and normalises each field.
+
+On 125 test receipts from the SROIE dataset, the classifier reaches a mean exact match of 55.6\,\% versus
+49.6\,\% for the rules, with 72.8\,\% on the total and 80.8\,\% on the date. Cross-validation on the other 501
+receipts confirms this lead but narrows it to 3 points. An ``OCR ceiling'' measure shows
+that Tesseract's reading quality, rather than the extraction step, is now the main bottleneck. The pipeline is
+exposed through a FastAPI service and a demonstration web interface.}
+\newcommand{\keywordsEN}{OCR, Tesseract, information extraction, receipts, SROIE, regular expressions,
+text classification, image preprocessing, FastAPI}
+
+\begin{document}
+\dominitoc
+\couverture
+
+\pagenumbering{roman}
+\setcounter{page}{1}
+
+% =====================================================================
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+\resumeFR
+
+\vspace{10pt}\noindent\textbf{Mots clés :} \motsclesFR
+
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\begin{otherlanguage}{english}
+\abstractEN
+
+\vspace{10pt}\noindent\textbf{Keywords:} \keywordsEN
+\end{otherlanguage}
+
+% =====================================================================
+\tableofcontents
+\listoffigures
+\listoftables
+
+\chapter*{Acronymes et anglicismes}
+\addcontentsline{toc}{chapter}{Acronymes et anglicismes}
+\acro{API}{Application Programming Interface (interface de programmation)}
+\acro{CPU}{Central Processing Unit (processeur central)}
+\acro{CSV}{Comma-Separated Values (format tabulaire texte)}
+\acro{DPI}{Dots Per Inch (points par pouce, résolution d'une image)}
+\acro{F1}{Moyenne harmonique de la précision et du rappel}
+\acro{ICDAR}{International Conference on Document Analysis and Recognition}
+\acro{JSON}{JavaScript Object Notation (format d'échange structuré)}
+\acro{LSTM}{Long Short-Term Memory (réseau de neurones récurrent)}
+\acro{OCR}{Optical Character Recognition (reconnaissance optique de caractères)}
+\acro{OEM}{OCR Engine Mode (mode du moteur Tesseract)}
+\acro{PDF}{Portable Document Format}
+\acro{PSM}{Page Segmentation Mode (mode de segmentation de Tesseract)}
+\acro{Regex}{Regular Expression (expression régulière)}
+\acro{SROIE}{Scanned Receipts OCR and Information Extraction (jeu de données)}
+\acro{TF-IDF}{Term Frequency – Inverse Document Frequency}
+\acro{Deskew}{Correction de l'inclinaison d'un document numérisé}
+\acro{Exact match}{Proportion de champs extraits strictement identiques à la vérité terrain}
+
+\adjustmtc[5]
+\clearpage
+\pagenumbering{arabic}
+\setcounter{page}{1}
+
+% =====================================================================
+\chapitre{Introduction générale}{Introduction générale}{%
+Situer le problème de l'extraction automatique d'informations à partir de documents commerciaux
+numérisés, présenter le cahier des charges du Sujet~4 et ses quatre phases imposées, puis annoncer la
+démarche suivie et l'organisation de ce rapport.}
+
+\section{Contexte}
+Chaque jour, des entreprises, des cabinets comptables et des particuliers saisissent à la main le contenu de
+tickets de caisse et de factures : le nom du commerçant, la date de l'achat, le montant total. Cette saisie
+est lente, coûteuse et sujette aux erreurs. Or ces documents arrivent de plus en plus sous forme numérique,
+qu'il s'agisse de scans, de photos prises au téléphone ou de PDF reçus par courriel.
+
+Pour une machine, pourtant, un ticket scanné n'est qu'une matrice de pixels. Passer de cette image à une
+fiche structurée exige deux transformations successives : une \emph{lecture}, qui convertit les pixels en
+caractères, puis une \emph{compréhension}, qui identifie, parmi des dizaines de lignes de texte, celles qui
+portent l'information utile. C'est précisément l'objet de ce projet.
+
+\section{Problématique}
+Les tickets de caisse cumulent les difficultés. Ils sont imprimés sur du papier thermique qui pâlit, souvent
+froissés ou numérisés de travers. Leur mise en page varie d'un commerçant à l'autre, et un même champ s'écrit
+de multiples façons : une date peut apparaître sous la forme \code{25/12/2018}, \code{25-12-18} ou
+\code{25 DEC 2018}. Enfin, plusieurs montants coexistent sur le même ticket (sous-total, taxe, total, espèces
+versées, monnaie rendue), et seul l'un d'eux est le total recherché.
+
+\begin{aretenir}[Question directrice]
+Comment extraire de manière fiable la raison sociale, l'adresse, la date et le total d'un ticket, à partir
+d'un texte OCR bruité, avec des moyens légers (CPU, sans GPU) et une démarche mesurable ?
+\end{aretenir}
+
+\section{Cahier des charges du Sujet 4}
+Le sujet impose une chaîne de traitement en quatre phases :
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item \textbf{Prétraitement} : conversion des pages PDF en images de résolution moyenne (150~DPI) et
+        correction optionnelle de l'inclinaison ;
+  \item \textbf{Extraction de caractéristiques} : extraction de tout le texte brut à l'aide de Tesseract~OCR
+        exécuté sur CPU ;
+  \item \textbf{Apprentissage} : modélisation par expressions régulières en Python ou par un classifieur de
+        motifs textuels ;
+  \item \textbf{Reconnaissance} : recherche, extraction automatique et structuration des champs cibles
+        (date, total, numéro de facture\ldots).
+\end{enumerate}
+Le jeu de données suggéré est SROIE~\cite{huang2019}. Nous avons choisi de traiter les \emph{deux} options de
+la phase~3, règles et classifieur, afin de les comparer sur des bases chiffrées. Nous avons également ajouté une
+API et une interface web pour démontrer le système de bout en bout.
+
+\section{Organisation du rapport}
+Le chapitre~\ref{ch:etat} présente les notions d'OCR et d'extraction d'information, ainsi que le jeu de
+données. Le chapitre~\ref{ch:methodo} détaille la méthodologie, phase par phase. Le
+chapitre~\ref{ch:resultats} expose le protocole expérimental et les résultats. Le chapitre~\ref{ch:impl}
+décrit la mise en œuvre logicielle. Une conclusion dresse enfin le bilan et ouvre des perspectives.
+
+% =====================================================================
+\chapitre{État de l'art et présentation des données}{État de l'art et données}{%
+Présenter le fonctionnement de la reconnaissance optique de caractères et de Tesseract, passer en revue
+les grandes familles de méthodes d'extraction d'information dans les documents, puis décrire le jeu de
+données SROIE et les métriques d'évaluation retenues.}
+\label{ch:etat}
+
+\section{La reconnaissance optique de caractères}
+\subsection{Principe}
+Un moteur OCR transforme une image de document en texte. Il enchaîne classiquement trois étapes : une
+\emph{analyse de la mise en page}, qui repère les blocs, les lignes puis les mots ; une \emph{reconnaissance}
+des caractères de chaque mot ; enfin une \emph{correction} linguistique optionnelle.
+
+\subsection{Tesseract}
+Tesseract est un moteur OCR open source, initialement développé par Hewlett-Packard puis par Google~\cite{smith2007}.
+Depuis sa version~4, la reconnaissance repose sur un réseau récurrent LSTM~\cite{hochreiter1997}, qui lit une
+ligne entière comme une séquence plutôt que caractère par caractère. Deux paramètres sont déterminants pour
+notre usage :
+\begin{itemize}
+  \item le \textbf{mode moteur} (\code{--oem 1}), qui sélectionne le moteur LSTM ;
+  \item le \textbf{mode de segmentation} (\code{--psm}). Le mode~6 suppose un bloc de texte uniforme et conserve
+        sur une même ligne un libellé et son montant (« TOTAL \dots\ 9.00 »), ce qui est précieux pour
+        un ticket.
+\end{itemize}
+Tesseract fonctionne entièrement sur CPU, ce qui correspond à la contrainte du sujet.
+
+\section{L'extraction d'information dans les documents}
+Une fois le texte obtenu, il reste à y localiser les champs. On distingue trois grandes familles d'approches.
+
+\paragraph{Les règles.} Des expressions régulières et des heuristiques de position décrivent la forme attendue
+de chaque champ. Elles sont simples, rapides et explicables, mais fragiles : chaque nouveau format ou chaque
+erreur de lecture exige une règle supplémentaire.
+
+\paragraph{L'apprentissage sur le texte et la mise en page.} Un classifieur apprend, à partir d'exemples
+annotés, à reconnaître les lignes porteuses d'un champ, en combinant le contenu textuel et la position sur la
+page. C'est l'approche du « classifieur de motifs textuels » retenue ici, construite avec
+scikit-learn~\cite{pedregosa2011}.
+
+\paragraph{Les modèles de compréhension de documents.} Des transformeurs pré-entraînés exploitent
+conjointement le texte, sa position et l'image : LayoutLM~\cite{xu2020} puis LayoutLMv3~\cite{huang2022}. Le modèle
+Donut~\cite{kim2022} va jusqu'à se passer d'OCR. Ces modèles dominent les classements sur SROIE, mais ils exigent
+un GPU et un volume d'annotation bien supérieurs au cadre de ce projet. Nous les citons comme perspective.
+
+\section{Le jeu de données SROIE}
+SROIE a été publié pour la compétition ICDAR~2019~\cite{huang2019}. Il rassemble des tickets de caisse scannés
+provenant de commerces malaisiens. Pour chaque ticket, il fournit l'image, la transcription de chaque ligne avec
+sa boîte englobante, et la \emph{vérité terrain} de quatre champs : \code{company}, \code{address}, \code{date}
+et \code{total}.
+
+Le jeu suggéré par le sujet est hébergé sur Kaggle. Ce site n'étant pas accessible depuis notre environnement
+de développement, nous avons utilisé la version publique et \emph{corrigée} du dépôt
+\code{zzzDavid/ICDAR-2019-SROIE}~\cite{sroiegithub}. Elle contient \textbf{626~tickets} entièrement annotés, que
+nous avons répartis aléatoirement (graine fixe) en \textbf{501~tickets d'entraînement} et \textbf{125~tickets de test}.
+
+\begin{table}[h]
+\centering
+\caption{Caractéristiques du jeu de données utilisé}
+\label{tab:dataset}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Tickets annotés & 626 \\
+Entraînement / test & 501 / 125 \\
+Lignes OCR par ticket (moyenne / max.) & 30,5 / 137 \\
+Lignes OCR étiquetées (entraînement) & 15\,240 \\
+Champs annotés par ticket & 4 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+La figure~\ref{fig:formats} illustre la variabilité des formats dans la vérité terrain. Les dates suivent au
+moins sept gabarits différents, et certains totaux sont préfixés par la devise (\code{RM}) ou un symbole.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{fig_formats.png}
+\caption{Formats les plus fréquents de la date et du total (9 = chiffre, a = lettre)}
+\label{fig:formats}
+\end{figure}
+
+\section{Métriques d'évaluation}
+\begin{definition}{Exact match par champ}
+Un champ est jugé correct s'il est identique à la vérité terrain, après une normalisation adaptée à sa nature :
+la \textbf{date} est comparée en valeur calendaire (\code{25/12/2018} = \code{25-12-18}) ; le \textbf{total}
+est comparé en valeur numérique (\code{RM 9.00} = \code{9.00}) ; les champs \textbf{texte} sont comparés sans
+tenir compte de la casse ni des espaces.
+\end{definition}
+
+Nous mesurons aussi une \textbf{similarité caractère} (distance de Levenshtein normalisée), qui rend compte des
+extractions presque justes, notamment pour l'adresse, longue et multi-lignes. Pour la lecture OCR elle-même, nous
+calculons un \textbf{F1 au niveau des mots} entre la sortie de Tesseract et les transcriptions annotées de SROIE.
+Enfin, nous introduisons un \textbf{plafond OCR} : la proportion de tickets pour lesquels la bonne valeur
+apparaît effectivement dans le texte lu par Tesseract. Une méthode qui recherche la valeur dans ce texte ne peut
+pas dépasser ce plafond.
+
+% =====================================================================
+\chapitre{Méthodologie}{Méthodologie}{%
+Décrire l'architecture du système puis chacune des quatre phases : le prétraitement et la correction de
+l'inclinaison, l'extraction du texte par Tesseract, les deux approches de modélisation (règles et
+classifieur de lignes), et enfin la reconnaissance et la structuration des champs.}
+\label{ch:methodo}
+
+\section{Architecture d'ensemble}
+La figure~\ref{fig:archi} résume le pipeline. Le même code, regroupé dans le paquet Python
+\code{ocr\_pipeline}, est utilisé par le notebook d'expérimentation, par l'API et par la ligne de commande.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=0.55cm and 0.5cm,
+  box/.style={draw=emsinavy,fill=white,rounded corners=2pt,minimum height=1.45cm,text width=2.55cm,
+              align=center,font=\small\sffamily,line width=0.7pt},
+  io/.style={box,fill=greybox,draw=inkmuted},
+  ph/.style={font=\scriptsize\sffamily\bfseries,text=emsigold!80!black},
+  ar/.style={-{Stealth[length=2.4mm]},line width=0.8pt,emsinavy}]
+  \node[io] (in) {Image\\ou PDF};
+  \node[box,right=of in] (p1) {Prétraitement\\{\scriptsize 150 DPI, gris, deskew}};
+  \node[box,right=of p1] (p2) {OCR Tesseract\\{\scriptsize lignes, boîtes, confiance}};
+  \node[box,right=of p2] (p3) {Modélisation\\{\scriptsize Regex \textbar\ classifieur}};
+  \node[box,below=1.1cm of p3] (p4) {Reconnaissance\\{\scriptsize localisation, normalisation}};
+  \node[io,left=of p4] (out) {JSON / CSV\\{\scriptsize API, interface}};
+  \node[ph,above=2pt of p1] {PHASE 1};
+  \node[ph,above=2pt of p2] {PHASE 2};
+  \node[ph,above=2pt of p3] {PHASE 3};
+  \node[ph,right=3pt of p4,rotate=90,anchor=north] {PHASE 4};
+  \draw[ar] (in) -- (p1); \draw[ar] (p1) -- (p2); \draw[ar] (p2) -- (p3);
+  \draw[ar] (p3) -- (p4); \draw[ar] (p4) -- (out);
+\end{tikzpicture}
+\caption{Architecture du pipeline d'extraction en quatre phases}
+\label{fig:archi}
+\end{figure}
+
+\section{Phase 1 : prétraitement}
+\subsection{Conversion des PDF à 150 DPI}
+Chaque page d'un PDF est rendue en image à 150~points par pouce avec la bibliothèque PyMuPDF. Cette résolution
+offre un bon compromis : elle reste lisible par Tesseract tout en limitant le temps de calcul. PyMuPDF a
+été préféré à \code{pdf2image}, car il ne nécessite pas d'installer Poppler sous Windows.
+
+\subsection{Niveaux de gris}
+La couleur n'apporte aucune information pour la lecture du texte. L'image est donc convertie en niveaux de gris,
+ce qui divise aussi par trois le volume de données à traiter.
+
+\subsection{Correction de l'inclinaison}
+Un document numérisé de travers dégrade fortement l'OCR, car Tesseract suppose des lignes horizontales. Nous
+estimons l'angle d'inclinaison par la méthode du \emph{profil de projection}. On binarise l'image inversée
+(seuil d'Otsu~\cite{otsu1979}), puis, pour chaque angle candidat $\theta$, on la fait tourner et on calcule
+le profil horizontal $P_\theta(y) = \sum_x I_\theta(x,y)$, c'est-à-dire la quantité d'encre par ligne de pixels.
+Lorsque les lignes de texte sont horizontales, ce profil alterne nettement entre des pics (lignes de texte) et
+des creux (interlignes). On retient donc :
+\begin{equation}
+  \theta^\star = \arg\max_{\theta \in [-10^\circ,\,10^\circ]} \operatorname{Var}\big(P_\theta(y+1) - P_\theta(y)\big)
+\end{equation}
+La recherche s'effectue d'abord par pas de $1^\circ$, puis par pas de $0{,}25^\circ$ autour du meilleur angle.
+L'image est ensuite pivotée de $\theta^\star$ si $|\theta^\star| \geq 0{,}25^\circ$. La figure~\ref{fig:pretraitement}
+montre les étapes, et la figure~\ref{fig:deskew} un test de robustesse : un ticket incliné artificiellement de
+$+7^\circ$ est correctement redressé.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.86\linewidth]{fig_pretraitement.png}
+\caption{Étapes du prétraitement sur un ticket de test}
+\label{fig:pretraitement}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.56\linewidth]{fig_deskew.png}
+\caption{Test de robustesse du redressement sur un ticket incliné de $+7^\circ$. L'angle est retrouvé à
+$0{,}25^\circ$ près ; ce décalage correspond à la légère inclinaison d'origine du scan.}
+\label{fig:deskew}
+\end{figure}
+
+Deux autres opérations ont été implémentées puis évaluées : la \emph{binarisation} globale d'Otsu et
+l'\emph{agrandissement} des petites images. Le chapitre~\ref{ch:resultats} montre qu'elles dégradent ou
+n'améliorent pas l'OCR ; elles ne sont donc pas activées par défaut.
+
+\section{Phase 2 : extraction du texte par Tesseract}
+L'image prétraitée est confiée à Tesseract (moteur LSTM, segmentation \code{--psm 6}). Plutôt que de récupérer
+un simple bloc de texte, nous utilisons la sortie détaillée \code{image\_to\_data}. Elle fournit, pour chaque
+mot, sa boîte englobante, sa confiance et ses indices de bloc, de paragraphe et de ligne. Les mots sont regroupés
+en \textbf{lignes} : chaque ligne porte son texte, sa position, sa taille et la confiance moyenne de ses mots.
+
+Ces lignes constituent les « caractéristiques » de la phase~2 : elles alimentent aussi bien les règles que le
+classifieur. La figure~\ref{fig:boxes} montre les lignes détectées sur un ticket, colorées selon le rôle que leur
+attribue le classifieur de la phase~3.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.42\linewidth]{fig_ocr_boxes.png}
+\caption{Lignes détectées par Tesseract et rôle prédit par le classifieur}
+\label{fig:boxes}
+\end{figure}
+
+\begin{aretenir}
+Le texte produit est \emph{bruité}. Sur ce ticket, Tesseract lit \code{Cash Bill; 01-193008} au lieu de
+\code{Cash Bill : 01-143008}. La confiance moyenne des lignes sur l'ensemble du jeu est de \pct{72,6}. L'extraction
+doit donc tolérer ces erreurs.
+\end{aretenir}
+
+\section{Phase 3 : modélisation}
+\subsection{Approche par règles (Regex)}
+La première approche encode directement notre connaissance du domaine, champ par champ.
+
+\paragraph{Date.} Quatre familles de motifs couvrent les formats observés : \code{jj/mm/aaaa} (avec \code{/},
+\code{-} ou \code{.}), \code{aaaa-mm-jj}, \code{jj MMM aaaa} et \code{MMM jj, aaaa}. Un cinquième motif rattrape
+une erreur fréquente de l'OCR, la perte du séparateur (\code{DATE 1202/2018}). Chaque candidat subit une
+\emph{validation calendaire} : le jour, le mois et l'année doivent former une date réelle comprise entre 1990 et 2035.
+Les lignes contenant le mot « DATE » sont examinées en priorité.
+
+\paragraph{Total.} Les montants sont repérés par le motif \code{\textbackslash d+[.,]\textbackslash d\{2\}}, qui tolère
+les séparateurs de milliers. Seules les lignes contenant un mot-clé de total (\code{TOTAL}, \code{NETT},
+\code{AMOUNT DUE}, \code{ROUNDED}\dots) sont retenues, à l'exclusion des sous-totaux, quantités et remises. Les
+libellés \code{GRAND}, \code{ROUND}, \code{NETT} ou \code{DUE} reçoivent une priorité supérieure.
+
+\paragraph{Entreprise et adresse.} La raison sociale est la première ligne du haut du ticket qui contient un
+suffixe juridique ou commercial (\code{SDN BHD}, \code{S/B}, \code{ENTERPRISE}, \code{TRADING}\dots). L'adresse
+regroupe les lignes suivantes qui contiennent un mot-clé d'adresse (\code{JALAN}, \code{TAMAN}, un code postal à
+cinq chiffres\dots), jusqu'à la première ligne de téléphone, de numéro de TVA ou de facture.
+
+\paragraph{Numéro de facture.} Il est cherché après un libellé du type \code{INVOICE}, \code{RECEIPT},
+\code{BILL} ou \code{DOC NO}. Ce champ n'étant pas annoté dans SROIE, il est extrait mais pas évalué.
+
+\subsection{Approche par apprentissage : classifieur de lignes}
+Plutôt que d'écrire toutes les règles, la seconde approche apprend \emph{le rôle de chaque ligne OCR} parmi
+cinq classes : \code{company}, \code{address}, \code{date}, \code{total} et \code{other}.
+
+\paragraph{Annotation automatique.} SROIE fournit la valeur des champs mais pas l'étiquette des lignes lues par
+Tesseract. Nous alignons donc chaque ligne OCR sur la vérité terrain. Pour l'entreprise et l'adresse, nous
+utilisons une similarité floue (\code{partial\_ratio} $\geq 85$). Pour la date et le total, nous exigeons une
+égalité de valeur après analyse. Lorsque plusieurs lignes portent le montant total, nous privilégions celles qui
+contiennent un mot-clé de total. Cette procédure produit \textbf{15\,240 lignes étiquetées} pour l'entraînement,
+dont \pct{82} de classe \code{other}.
+
+\paragraph{Représentation.} Chaque ligne est décrite par deux familles de caractéristiques :
+\begin{itemize}
+  \item un \textbf{TF-IDF de n-grammes de caractères} (2 à 4), calculé sur le texte où chaque chiffre est remplacé
+        par \code{9}. Le modèle apprend ainsi des motifs comme \code{99/99/9999} ou \code{TOTAL 99.99}, quelles que
+        soient les valeurs exactes (18\,421 n-grammes retenus) ;
+  \item \textbf{30 caractéristiques de mise en page et de contenu} : positions verticale et horizontale relatives,
+        largeur, rang de la ligne, proportions de chiffres et de lettres, confiance OCR, présence d'un montant, d'une
+        date ou de mots-clés, ainsi que les mêmes indicateurs pour les lignes \emph{voisines}.
+\end{itemize}
+
+\paragraph{Modèle.} Une régression logistique multinomiale estime la probabilité qu'une ligne $\mathbf{x}$ soit de
+classe $k$ :
+\begin{equation}
+  P(y=k \mid \mathbf{x}) = \frac{\exp(\mathbf{w}_k^\top \mathbf{x} + b_k)}{\sum_{j} \exp(\mathbf{w}_j^\top \mathbf{x} + b_j)}
+\end{equation}
+Les classes sont pondérées (\code{class\_weight="balanced"}) pour compenser la domination de la classe
+\code{other}. Ce modèle a été choisi parce qu'il fournit directement des probabilités, dont la phase~4 a besoin
+pour classer les lignes candidates, et parce qu'il reste rapide et interprétable.
+
+\section{Phase 4 : reconnaissance et structuration}
+Pour un nouveau ticket, le classifieur attribue à chaque ligne une probabilité par classe. Chaque champ est
+ensuite extrait selon une stratégie adaptée :
+\begin{itemize}
+  \item \textbf{entreprise} : la ligne la plus probable, éventuellement fusionnée avec une voisine, puis nettoyée
+        (numéro d'enregistrement \code{(123456-X)} et ponctuation parasite supprimés) ;
+  \item \textbf{adresse} : le bloc contigu de lignes « adresse » autour de la plus probable, en tolérant une ligne
+        intermédiaire mal lue ;
+  \item \textbf{date} : la première date valide trouvée en parcourant les lignes par probabilité décroissante ;
+  \item \textbf{total} : un \emph{vote pondéré}. Chaque montant reçoit la somme des probabilités $P(\text{total})$
+        des lignes où il apparaît. Un montant répété sur les lignes \code{TOTAL}, \code{ROUNDED TOTAL} et
+        \code{CASH} l'emporte ainsi sur un montant isolé.
+\end{itemize}
+Le résultat est structuré en JSON (avec une date normalisée au format ISO~8601) et peut être exporté en CSV.
+L'apprentissage sert donc à \emph{localiser} les champs, tandis que les expressions régulières servent à les
+\emph{analyser}. Cette approche hybride tire parti des deux familles.
+
+% =====================================================================
+\chapitre{Expérimentations et résultats}{Expérimentations et résultats}{%
+Justifier les choix de prétraitement par une étude comparative, évaluer le classifieur de lignes, comparer
+les règles et l'apprentissage sur l'extraction des quatre champs, contrôler la robustesse des résultats, puis
+analyser les erreurs pour identifier le véritable facteur limitant du système.}
+\label{ch:resultats}
+
+\section{Protocole expérimental}
+Le texte OCR des 626~tickets est calculé une fois avec la configuration retenue, puis mis en cache. Le
+classifieur est entraîné sur les 501~tickets d'entraînement, puis évalué sur les 125~tickets de test, qui ne servent
+pas à son apprentissage. Les traitements s'exécutent sur un CPU standard, sans GPU.
+
+\begin{aretenir}[Limite du protocole]
+Nous avons développé la méthode en observant le jeu de test : le prétraitement a été choisi sur 80 de ces tickets, et
+les règles comme les caractéristiques du classifieur ont été ajustées après l'examen d'erreurs de test. Les scores obtenus
+sur ces 125~tickets ne constituent donc pas une mesure totalement indépendante. Nous les complétons par une validation
+croisée sur les 501~autres tickets, dont les erreurs n'ont pas servi à ces réglages (section~\ref{sec:robustesse}).
+\end{aretenir}
+
+\section{Choix du prétraitement}
+\subsection{Comparaison de configurations}
+Nous avons mesuré le F1 au niveau des mots entre la sortie de Tesseract et les transcriptions annotées, sur
+80~tickets de test, pour cinq configurations (tableau~\ref{tab:ablation}, figure~\ref{fig:ablation}).
+
+\begin{table}[h]
+\centering
+\caption{Qualité de l'OCR selon la configuration de prétraitement (80 tickets)}
+\label{tab:ablation}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Configuration & Précision & Rappel & F1 & s / image \\
+\midrule
+A. Brut (niveaux de gris) & 0,675 & 0,731 & \textbf{0,702} & 0,77 \\
+\rowcolor{emsigoldsoft} B. + redressement (retenue) & 0,672 & 0,731 & 0,700 & 0,80 \\
+C. + redressement + binarisation & 0,614 & 0,661 & 0,636 & 0,78 \\
+D. + agrandissement $\times$2 + redressement & 0,665 & 0,735 & 0,698 & 0,95 \\
+E. redressement, \code{psm 4} & 0,699 & 0,701 & 0,700 & 0,91 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\linewidth]{fig_ablation.png}
+\caption{Impact du prétraitement sur la qualité de l'OCR (en foncé : configuration retenue)}
+\label{fig:ablation}
+\end{figure}
+
+La \textbf{binarisation} dégrade nettement la lecture (F1 de 0,70 à 0,64). Tesseract binarise déjà en interne,
+de façon adaptative, et un seuil global efface les caractères pâles des tickets thermiques.
+L'\textbf{agrandissement} n'apporte rien et allonge le traitement d'environ \pct{20}.
+
+\subsection{Le redressement face aux documents inclinés}
+Sur SROIE, le redressement est neutre : la plupart des scans sont déjà quasiment droits, et seuls 48 des
+626~tickets présentent un angle supérieur à $1^\circ$. Pour évaluer son intérêt sur des documents réellement
+inclinés, comme une photo prise au téléphone, nous avons incliné artificiellement 40~tickets de $5^\circ$
+(tableau~\ref{tab:tilt}).
+
+\begin{table}[h]
+\centering
+\caption{Effet du redressement sur des tickets inclinés de 5° (40 tickets)}
+\label{tab:tilt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+Configuration & Précision & Rappel & F1 \\
+\midrule
+Incliné 5°, sans redressement & 0,570 & 0,651 & 0,608 \\
+Incliné 5°, avec redressement & 0,677 & 0,747 & \textbf{0,710} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{aretenir}
+Le redressement fait remonter le F1 de 0,61 à 0,71, soit le niveau d'un scan droit. Nous retenons donc
+la configuration \textbf{niveaux de gris + redressement, sans binarisation ni agrandissement, \code{psm 6}}.
+\end{aretenir}
+
+\section{Classification des lignes}
+Le tableau~\ref{tab:lignes} présente les performances du classifieur sur les 3\,844 lignes OCR du jeu de test, et
+la figure~\ref{fig:confusion} la matrice de confusion correspondante.
+
+\begin{table}[h]
+\centering
+\caption{Classification des lignes OCR sur le jeu de test}
+\label{tab:lignes}
+\begin{tabular}{@{}lcccr@{}}
+\toprule
+Classe & Précision & Rappel & F1 & Support \\
+\midrule
+\code{company} & 0,780 & 0,961 & 0,861 & 103 \\
+\code{address} & 0,931 & 0,984 & 0,957 & 316 \\
+\code{date}    & 0,945 & 1,000 & 0,972 & 120 \\
+\code{total}   & 0,431 & 0,900 & 0,583 & 150 \\
+\code{other}   & 0,993 & 0,926 & 0,958 & 3\,155 \\
+\midrule
+Exactitude globale & \multicolumn{3}{c}{0,933} & 3\,844 \\
+Moyenne macro & 0,816 & 0,954 & 0,866 & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.5\linewidth]{fig_confusion.png}
+\caption{Matrice de confusion des lignes (normalisée par classe réelle)}
+\label{fig:confusion}
+\end{figure}
+
+Les dates et les adresses sont reconnues de façon quasi parfaite. La classe \code{total} a une précision faible
+(\pct{43}), mais ce n'est pas un défaut pour l'extraction. Plusieurs lignes portent légitimement le même montant
+(ligne d'article unique, \code{CASH}, \code{ROUNDING}), et le modèle les signale toutes. Le vote pondéré de la
+phase~4 tire justement parti de cette redondance.
+
+\paragraph{Comparaison de classifieurs.} Le tableau~\ref{tab:clf} compare plusieurs modèles sur les mêmes
+caractéristiques. Le SVM linéaire et la forêt aléatoire obtiennent un meilleur F1 au niveau des lignes. En revanche,
+au niveau des champs extraits, le SVM ne devance la régression logistique que de 0,6~point sur le test, soit
+\emph{3~valeurs sur 500}. Comme le jeu de test a servi aux réglages, il ne suffit pas pour choisir entre les deux. Nous
+les avons donc comparés par validation croisée sur les tickets d'entraînement : ils y font jeu égal (\pct{56,8} et
+\pct{56,9}). Nous conservons la régression logistique, plus simple à interpréter et qui fournit des probabilités
+nativement. Le résultat du Naive Bayes, entraîné sur le seul TF-IDF, confirme par ailleurs l'apport de la mise en page.
+
+\begin{table}[h]
+\centering
+\caption{Comparaison de classifieurs (lignes : F1 macro ; champs : exact match moyen)}
+\label{tab:clf}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+& Lignes & \multicolumn{2}{c}{Champs} \\
+\cmidrule(lr){2-2}\cmidrule(l){3-4}
+Modèle & Test & Test & Validation croisée \\
+\midrule
+\rowcolor{emsigoldsoft} Régression logistique (retenue) & 0,866 & 0,556 & 0,568 \\
+SVM linéaire (calibré pour les champs) & 0,900 & 0,562 & 0,569 \\
+Forêt aléatoire (mise en page seule) & 0,897 & -- & -- \\
+Naive Bayes (TF-IDF seul) & 0,774 & -- & -- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Extraction des champs : règles contre apprentissage}
+Le tableau~\ref{tab:resultats} et la figure~\ref{fig:resultats} présentent le résultat principal du projet.
+
+\begin{table}[h]
+\centering
+\caption{Extraction des champs sur le jeu de test (125 tickets)}
+\label{tab:resultats}
+\begin{tabular}{@{}l cc cc c@{}}
+\toprule
+& \multicolumn{2}{c}{Regex} & \multicolumn{2}{c}{Classifieur} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Champ & Exact & Similarité & Exact & Similarité & Plafond OCR \\
+\midrule
+Entreprise & \pct{35,2} & \pct{80,0} & \textbf{\pct{41,6}} & \pct{85,1} & \pct{52,8} \\
+Adresse    & \pct{16,8} & \pct{75,3} & \textbf{\pct{27,2}} & \pct{90,4} & \pct{34,4} \\
+Date       & \pct{80,8} & \pct{85,5} & \pct{80,8} & \pct{84,5} & \pct{81,6} \\
+Total      & \pct{65,6} & \pct{84,8} & \textbf{\pct{72,8}} & \pct{86,2} & \pct{88,0} \\
+\midrule
+Moyenne    & \pct{49,6} & & \textbf{\pct{55,6}} & & \\
+4 champs corrects & \pct{10,4} & & \pct{12,8} & & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.92\linewidth]{fig_resultats.png}
+\caption{Exact match par champ : règles, classifieur et plafond OCR}
+\label{fig:resultats}
+\end{figure}
+
+Sur le jeu de test, le classifieur dépasse les règles sur trois champs et les égale sur la date. L'écart est le plus
+grand sur l'\textbf{adresse} (+10,4~points) et sur le \textbf{total} (+7,2~points) ; la
+section~\ref{sec:robustesse} montre que seul le premier se confirme. Pour l'adresse, la combinaison du texte et de
+la position permet de délimiter le bloc avec précision : la similarité moyenne atteint \pct{90}, alors que l'exact
+match reste bas, car une seule faute de lecture sur une adresse de quatre lignes suffit à faire échouer la
+comparaison stricte. Pour le total, le vote pondéré résout les situations où plusieurs montants coexistent.
+
+\section{Robustesse des résultats}
+\label{sec:robustesse}
+Deux raisons nous ont conduits à contrôler ces scores. D'une part, la méthode a été ajustée en observant des erreurs du
+jeu de test : une partie de l'écart entre les deux approches peut venir de ces réglages. D'autre part, un échantillon de
+125~tickets reste petit et sensible au tirage.
+
+\paragraph{Validation croisée.} Les 501~tickets d'entraînement sont répartis en cinq parts. À tour de rôle, chaque part
+sert à l'évaluation et les quatre autres à l'entraînement du classifieur. Les erreurs commises sur ces tickets n'ont
+jamais servi à régler les méthodes. Le tableau~\ref{tab:cv} donne les scores moyens.
+
+\begin{table}[h]
+\centering
+\caption{Exact match en validation croisée à cinq parts (501 tickets d'entraînement)}
+\label{tab:cv}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& & & \multicolumn{2}{c}{Écart (points)} \\
+\cmidrule(l){4-5}
+Champ & Regex & Classifieur & Validation croisée & Rappel : test \\
+\midrule
+Entreprise & \pct{42,7} & \pct{44,7} & +2,0 & +6,4 \\
+Adresse    & \pct{19,2} & \pct{27,7} & \textbf{+8,6} & +10,4 \\
+Date       & \pct{80,6} & \pct{81,8} & +1,2 & 0,0 \\
+Total      & \pct{72,5} & \pct{73,1} & +0,6 & +7,2 \\
+\midrule
+Moyenne    & \pct{53,7} & \pct{56,8} & \textbf{+3,1} & +6,0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+L'avance du classifieur est confirmée, mais elle est réduite de moitié : 3,1~points au lieu de 6,0. Il l'emporte dans
+chacune des cinq parts. Avec huit répartitions différentes, il l'emporte 40~fois sur 40, et son avance moyenne reste
+comprise entre 2,8 et 3,1~points. Le gain sur l'\textbf{adresse} est solide. Celui sur le \textbf{total}, en
+revanche, ne se confirme pas : les deux méthodes s'y valent.
+
+\paragraph{Tickets en double.} Trois des 125~tickets de test sont la copie exacte d'un ticket d'entraînement. Sans eux,
+l'exact match moyen passe de \pct{49,6} à \pct{49,4} pour les règles et de \pct{55,6} à \pct{55,3} pour le
+classifieur : l'effet est négligeable. En validation croisée, les copies d'un même ticket restent toujours dans la
+même part.
+
+\begin{aretenir}
+Nous retenons pour le classifieur une avance de l'ordre de \textbf{3~points}, due surtout à l'adresse.
+\end{aretenir}
+
+\section{Analyse des erreurs}
+La comparaison avec le plafond OCR est le résultat le plus instructif de l'étude. Pour la date, le classifieur
+atteint \pct{80,8} pour un plafond de \pct{81,6} : il retrouve la date \emph{presque chaque fois qu'elle est lisible}.
+Les erreurs restantes proviennent pour l'essentiel de la lecture elle-même : un chiffre ou une lettre mal reconnus
+suffisent à rendre la valeur fausse (tableau~\ref{tab:erreurs}). Une minorité d'erreurs vient du modèle, qui
+choisit parfois une mauvaise ligne, en général lorsque le nom du commerce a été très mal lu.
+
+\begin{table}[h]
+\centering
+\caption{Exemples d'erreurs du classifieur sur le jeu de test}
+\label{tab:erreurs}
+\small
+\begin{tabularx}{\linewidth}{@{}llXl@{}}
+\toprule
+Champ & Valeur extraite & Vérité terrain & Origine \\
+\midrule
+Entreprise & \code{PERNIAGAAR ZHENG HUI} & \code{PERNIAGAAN ZHENG HUI} & lecture OCR \\
+Entreprise & \code{UAN HING STATIONERY SDN BHD} & \code{LIAN HING STATIONERY SDN BHD} & lecture OCR \\
+Date & \code{26/01/2018} & \code{25/01/2018} & lecture OCR \\
+Date & \code{1/03/18} & \code{11/03/18} & lecture OCR \\
+Total & \code{112.46} & \code{112.45} & lecture OCR \\
+Entreprise & \code{CASH} & \code{TEO HENG STATIONERY \& BOOKS} & mauvaise ligne \\
+\end{tabularx}
+\end{table}
+
+\begin{aretenir}[Constat principal]
+Le facteur limitant n'est plus l'extraction mais la \textbf{lecture}. Sur l'adresse, Tesseract ne restitue le
+texte exact que dans \pct{34,4} des cas, et sur l'entreprise dans \pct{52,8} des cas. Pour progresser
+significativement, il faudra améliorer l'OCR lui-même plutôt que les règles ou le classifieur.
+\end{aretenir}
+
+\section{Temps de traitement}
+Sur un CPU standard, le traitement complet d'un ticket prend entre 0,8 et 3~secondes selon la machine et la taille du
+document. L'OCR représente plus de \pct{80} de ce temps ; le prétraitement et l'extraction ne prennent que quelques
+dizaines de millisecondes. Le système répond ainsi à la contrainte d'une exécution sur CPU, sans GPU.
+
+% =====================================================================
+\chapitre{Mise en œuvre logicielle}{Mise en œuvre}{%
+Présenter l'organisation du code, l'API FastAPI qui expose le pipeline, l'interface web de démonstration et
+la procédure d'installation et de lancement sur un poste Windows avec VS Code.}
+\label{ch:impl}
+
+\section{Organisation du code}
+Le projet est structuré pour séparer clairement le cœur algorithmique de ses usages :
+\begin{itemize}
+  \item \code{ocr\_pipeline/} : le paquet Python des quatre phases (\code{preprocessing.py}, \code{ocr.py},
+        \code{extractors.py}, \code{pipeline.py}) ;
+  \item \code{api/} : le service FastAPI ;
+  \item \code{web/} : l'interface (HTML, CSS et JavaScript, sans framework) ;
+  \item \code{scripts/} : la mise en cache de l'OCR, l'entraînement et l'évaluation, la validation croisée, les études
+        comparatives ;
+  \item \code{notebook.ipynb} : le notebook qui retrace toutes les expériences de ce rapport ;
+  \item \code{models/} et \code{data/} : le modèle entraîné, la vérité terrain, le texte OCR mis en cache et les métriques.
+\end{itemize}
+Le modèle entraîné est fourni avec le projet. S'il ne peut pas être chargé, par exemple à cause d'une version
+différente de scikit-learn, il est ré-entraîné automatiquement en quelques secondes au démarrage.
+
+\section{L'API FastAPI}
+FastAPI expose le pipeline à travers quelques routes (tableau~\ref{tab:api}) et génère automatiquement une
+documentation interactive (Swagger) à l'adresse \code{/docs}.
+
+\begin{table}[h]
+\centering
+\caption{Routes de l'API}
+\label{tab:api}
+\begin{tabularx}{\linewidth}{@{}llX@{}}
+\toprule
+Méthode & Route & Rôle \\
+\midrule
+\code{POST} & \code{/api/extract} & Reçoit une image ou un PDF ; renvoie les champs, le texte OCR, les lignes étiquetées et les images intermédiaires \\
+\code{GET} & \code{/api/metrics} & Renvoie les scores obtenus sur le jeu de test \\
+\code{GET} & \code{/api/samples} & Liste les tickets d'exemple et leur vérité terrain \\
+\code{GET} & \code{/api/health} & Indique la version de Tesseract et l'état du modèle \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Le paramètre \code{method} de la route d'extraction permet de choisir entre les règles (\code{regex}) et le
+classifieur (\code{ml}). La réponse contient toujours les résultats des deux méthodes, ce qui permet de les comparer.
+
+\section{L'interface web}
+L'interface (figure~\ref{fig:interface}) permet de déposer un document par glisser-déposer, ou de choisir un ticket
+d'exemple du jeu de test. Elle affiche ensuite :
+\begin{itemize}
+  \item les quatre étapes du pipeline et leur durée ;
+  \item les images intermédiaires (original, niveaux de gris, redressée) et les lignes OCR colorées selon leur rôle ;
+  \item les champs extraits, modifiables, comparés à la vérité terrain lorsqu'elle est connue ;
+  \item la comparaison côte à côte des règles et du classifieur ;
+  \item le texte OCR brut, la sortie JSON et l'export en JSON ou en CSV.
+\end{itemize}
+Un second onglet (figure~\ref{fig:interface-eval}) restitue les résultats de l'évaluation.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{fig_interface.png}
+\caption{Interface web : extraction d'un ticket de test avec le classifieur}
+\label{fig:interface}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{fig_interface_eval.png}
+\caption{Interface web : onglet d'évaluation}
+\label{fig:interface-eval}
+\end{figure}
+
+\section{Installation et lancement}
+Le projet s'exécute localement sous Windows, dans VS Code :
+\begin{enumerate}
+  \item installer Tesseract~5 pour Windows (version UB~Mannheim), dans le dossier par défaut, où le code le détecte
+        automatiquement ;
+  \item créer un environnement virtuel et y installer les dépendances avec la commande
+        \code{pip install} \code{-r requirements.txt} ;
+  \item lancer le serveur avec \code{uvicorn api.main:app}, la configuration de débogage de VS Code (touche F5) ou le
+        script \code{lancer.bat} ;
+  \item ouvrir \code{http://localhost:8000} dans un navigateur.
+\end{enumerate}
+Le pipeline peut aussi être appelé en ligne de commande, par exemple
+\code{python -m ocr\_pipeline.pipeline facture.pdf --method ml}.
+
+% =====================================================================
+\chapter*{Conclusion et perspectives}
+\addcontentsline{toc}{chapter}{Conclusion et perspectives}
+\markboth{Conclusion et perspectives}{}
+\setcounter{section}{0}
+
+\section{Conclusions de l'étude}
+Ce projet a abouti à une chaîne complète d'extraction d'informations à partir de tickets et de factures,
+conforme aux quatre phases du Sujet~4 et exécutée entièrement sur CPU. Trois enseignements s'en dégagent.
+
+Premièrement, \textbf{un prétraitement léger est préférable} : la binarisation dégrade Tesseract et
+l'agrandissement n'apporte rien. Le redressement, neutre sur des scans droits, récupère en revanche dix points de
+F1 sur des documents inclinés.
+
+Deuxièmement, \textbf{l'apprentissage surpasse les règles}, avec une avance modeste mais stable. En combinant le texte et
+la mise en page, le classifieur de lignes porte l'exact match moyen de \pct{49,6} à \pct{55,6} sur le jeu de test, et de
+\pct{53,7} à \pct{56,8} en validation croisée. Le gain est net sur l'adresse ; sur le total, il ne se confirme pas.
+L'approche hybride, où l'apprentissage localise et les expressions régulières analysent, réunit la robustesse de
+l'une et la précision de l'autre.
+
+Troisièmement, \textbf{l'OCR est désormais le goulot d'étranglement}. Sur la date, le système atteint
+pratiquement le plafond imposé par la lecture ; sur l'entreprise et l'adresse, c'est la qualité du texte lu qui
+borne les performances.
+
+\section{Ouverture et perspectives}
+Plusieurs pistes permettraient de dépasser ces limites :
+\begin{itemize}
+  \item \textbf{un moteur OCR plus robuste}, comme PaddleOCR~\cite{du2020}, ou un modèle de Tesseract affiné sur
+        des tickets thermiques ;
+  \item \textbf{une correction lexicale} du texte OCR : dictionnaire de noms de commerces connus, correction des
+        confusions fréquentes (\code{O}/\code{0}, \code{S}/\code{5}) dans les zones numériques ;
+  \item \textbf{l'utilisation du jeu SROIE complet} (environ 1\,000 tickets), avec un jeu de test neuf, jamais
+        consulté pendant le développement ;
+  \item \textbf{les modèles de compréhension de documents}, comme LayoutLMv3~\cite{huang2022} ou Donut~\cite{kim2022},
+        qui exploitent conjointement le texte, la position et l'image, au prix d'un GPU ;
+  \item \textbf{l'extension à d'autres documents} : factures multi-pages, documents marocains en français et en
+        arabe, avec annotation du numéro de facture et des lignes d'articles.
+\end{itemize}
+
+% =====================================================================
+\begin{thebibliography}{99}
+\bibitem[Du, 2020]{du2020} Yuning Du, Chenxia Li, Ruoyu Guo, Xiaoting Yin, Weiwei Liu, Jun Zhou et al.
+  « PP-OCR: A Practical Ultra Lightweight OCR System ». \emph{arXiv preprint} arXiv:2009.09941 (2020).
+\bibitem[Hochreiter, 1997]{hochreiter1997} Sepp Hochreiter et Jürgen Schmidhuber. « Long Short-Term Memory ».
+  \emph{Neural Computation} 9.8 (1997), p. 1735-1780.
+\bibitem[Huang, 2019]{huang2019} Zheng Huang, Kai Chen, Jianhua He, Xiang Bai, Dimosthenis Karatzas, Shijian Lu
+  et C. V. Jawahar. « ICDAR2019 Competition on Scanned Receipt OCR and Information Extraction ».
+  \emph{International Conference on Document Analysis and Recognition (ICDAR)} (2019), p. 1516-1520.
+\bibitem[Huang, 2022]{huang2022} Yupan Huang, Tengchao Lv, Lei Cui, Yutong Lu et Furu Wei. « LayoutLMv3:
+  Pre-training for Document AI with Unified Text and Image Masking ». \emph{ACM International Conference on
+  Multimedia} (2022).
+\bibitem[Kim, 2022]{kim2022} Geewook Kim, Teakgyu Hong, Moonbin Yim et al. « OCR-free Document Understanding
+  Transformer ». \emph{European Conference on Computer Vision (ECCV)} (2022).
+\bibitem[Otsu, 1979]{otsu1979} Nobuyuki Otsu. « A Threshold Selection Method from Gray-Level Histograms ».
+  \emph{IEEE Transactions on Systems, Man, and Cybernetics} 9.1 (1979), p. 62-66.
+\bibitem[Pedregosa, 2011]{pedregosa2011} Fabian Pedregosa et al. « Scikit-learn: Machine Learning in Python ».
+  \emph{Journal of Machine Learning Research} 12 (2011), p. 2825-2830.
+\bibitem[Smith, 2007]{smith2007} Ray Smith. « An Overview of the Tesseract OCR Engine ». \emph{Ninth
+  International Conference on Document Analysis and Recognition (ICDAR)} (2007), p. 629-633.
+\bibitem[SROIE, GitHub]{sroiegithub} zzzDavid. « ICDAR-2019-SROIE » (données corrigées). Dépôt GitHub,
+  \url{https://github.com/zzzDavid/ICDAR-2019-SROIE}.
+\bibitem[Xu, 2020]{xu2020} Yiheng Xu, Minghao Li, Lei Cui, Shaohan Huang, Furu Wei et Ming Zhou. « LayoutLM:
+  Pre-training of Text and Layout for Document Image Understanding ». \emph{ACM SIGKDD} (2020), p. 1192-1200.
+\end{thebibliography}
+
+\quatrieme{\resumeFR}{\motsclesFR}{\abstractEN}{\keywordsEN}
+\end{document}
